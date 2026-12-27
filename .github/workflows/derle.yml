@@ -42,8 +42,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { tur: musteri, ad: AyazDestek, dosya: Ayaz-Bilisim-Destek }
           - { tur: teknisyen, ad: AyazTeknisyen, dosya: Ayaz-Bilisim-Teknisyen }
+          - { tur: tek, ad: AyazDestek, dosya: Ayaz-Bilisim }
     steps:
       - uses: actions/checkout@v4
         with: { repository: rustdesk/rustdesk, ref: "1.5.5", submodules: recursive, persist-credentials: false }
@@ -116,12 +116,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: Ayaz-Bilisim-Destek, path: teslim }
+        with: { name: Ayaz-Bilisim, path: teslim }
       - name: Musteri programini yayinla
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh release view destek >/dev/null 2>&1 || gh release create destek --target main --title "Ayaz Bilişim Uzaktan Destek" --notes "Destek hattı: 0850 840 80 69. AGPL-3.0 lisanslı RustDesk 1.5.5 kaynağından bu depodaki ayarlarla üretilmiştir."
-          gh release upload destek teslim/Ayaz-Bilisim-Destek.exe --clobber
+          gh release upload destek teslim/Ayaz-Bilisim.exe --clobber
           sha256sum teslim/*
