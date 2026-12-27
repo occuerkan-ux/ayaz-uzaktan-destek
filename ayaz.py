@@ -28,6 +28,8 @@ if sert:
                   f'pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([{sert}]));'))
 d('libs/hbb_common/src/config.rs', *ekler)
 d('src/common.rs', ('    crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()\n', '    false\n'))
+# Dogrudan baglanti bazi internetlerde takiliyor: uzaktan gelen baglanti hep kendi sunucumuzdan gecer (ayni agdaki PC'ler yine dogrudan).
+d('src/rendezvous_mediator.rs', ('        let relay = local_proxy || ph.force_relay;\n', '        let relay = true;\n'))
 # Musteri surumu acilista yonetici izni ister; yoksa Windows bazi pencerelerde fareyi engeller.
 d('src/core_main.rs', ('config::LocalConfig::get_option("pre-elevate-service") == "Y"', 'config::is_incoming_only()'))
 
