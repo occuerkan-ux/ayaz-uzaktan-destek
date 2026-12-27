@@ -55,22 +55,26 @@ jobs:
         run: python ayaz/ayaz.py ${{ matrix.tur }}
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
         with: { version: "15.0.6" }
-      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
-        with: { channel: stable, flutter-version: "3.24.5", architecture: x64 }
+      - name: Flutter kur
+        run: |
+          git clone -q -c core.autocrlf=false --depth 1 -b 3.24.5 https://github.com/flutter/flutter C:\flutter
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          C:\flutter\bin\flutter.bat --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Flutter motoru
         run: |
           flutter precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile motor.zip
           if ((Get-FileHash motor.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'motor ozeti tutmadi' }
           Expand-Archive -Path motor.zip -DestinationPath motor
-          $kok = Split-Path (Split-Path (Get-Command flutter).Source)
-          mv -Force motor/* "$kok/bin/cache/artifacts/engine/windows-x64-release/"
+          if (-not (Test-Path C:\flutter\bin\cache\artifacts\engine\windows-x64-release)) { throw 'motor klasoru yok' }
+          mv -Force motor/* C:\flutter\bin\cache\artifacts\engine\windows-x64-release\
       - name: Flutter yamasi
         shell: bash
         run: |
-          Y="$PWD/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
-          cp "$Y" "$(dirname "$(dirname "$(which flutter)")")/y.diff"
-          cd "$(dirname "$(dirname "$(which flutter)")")" && git apply y.diff
+          tr -d '\r' < .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff > /c/flutter/y.diff
+          cd /c/flutter && git apply y.diff
       - run: flutter pub get --enforce-lockfile
         working-directory: flutter
       - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
@@ -91,7 +95,7 @@ jobs:
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { exit 1 }
           mv ./flutter/build/windows/x64/runner/Release ./cikti
-          Test-Path ./cikti/${{ matrix.ad }}.exe -PathType Leaf | ForEach-Object { if (-not $_) { throw 'exe yok' } }
+          if (-not (Test-Path ./cikti/${{ matrix.ad }}.exe)) { throw 'exe yok' }
       - name: Tek dosya yap
         shell: bash
         run: |
