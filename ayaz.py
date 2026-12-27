@@ -86,4 +86,10 @@ d(F + 'desktop/pages/desktop_setting_page.dart',
 """), ("launchUrlString('https://rustdesk.com');", "launchUrlString('https://ayazhosting.com.tr');"),
   ('Color(0xFF2c8cff)', 'Color(0xFF164A3C)'),
   ('Purslane Tech Pte. Ltd.\\n$license', "Purslane Tech Pte. Ltd.\\nAGPL-3.0 lisanslı RustDesk 1.5.5 kaynak kodundan değiştirilerek üretilmiştir.\\n$license"))
+# Turkce yazilarda kalan program adlari
+s = open('src/lang/tr.rs', encoding='utf-8', newline='').read()
+s, n = re.subn(r'(\("[^"\n]*",\s*")((?:[^"\\\n]|\\.)*)("\))', lambda m: m[1] + m[2].replace('RustDesk', 'Ayaz Bilişim') + m[3], s)
+s = s.replace('Bağlanıyı kes', 'Bağlantıyı kes')
+assert n > 500
+open('src/lang/tr.rs', 'w', encoding='utf-8', newline='').write(s)
 print('TAMAM', AD)
