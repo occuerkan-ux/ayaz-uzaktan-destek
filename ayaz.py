@@ -119,4 +119,7 @@ d('flutter/lib/models/model.dart',
     _timer = null;
     bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
 """))
+# Ayni agdaki bilgisayarlar birbirinin adini/ID'sini gormesin: "Kesfedilen" sekmesi yok, ag aramasina cevap verilmez.
+d('src/lan.rs', ('if p.cmd == "ping"\n', 'if false && p.cmd == "ping"\n'))
+d('flutter/lib/models/peer_tab_model.dart', ('!isWeb && bind.mainGetLocalOption(key: "disable-discovery-panel") != "Y",', 'false,'))
 print('TAMAM', AD)
