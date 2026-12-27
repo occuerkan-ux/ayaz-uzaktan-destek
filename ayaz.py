@@ -1,8 +1,10 @@
-"""RustDesk 1.5.5 kaynagina Ayaz Bilisim ayarlarini isler. Kullanim: python ayaz.py musteri|teknisyen (AGPL-3.0)"""
+"""RustDesk 1.5.5 kaynagina Ayaz Bilisim ayarlarini isler. Kullanim: python ayaz.py musteri|teknisyen|tek (AGPL-3.0)"""
 import re, shutil, sys, pathlib
 sys.stdout.reconfigure(encoding='utf-8')
 MUSTERI = sys.argv[1] == 'musteri'
-AD = 'AyazDestek' if MUSTERI else 'AyazTeknisyen'
+TEK = sys.argv[1] == 'tek'  # herkes icin: hem baglanir hem baglanilir
+assert sys.argv[1] in ('musteri', 'teknisyen', 'tek')
+AD = 'AyazDestek' if MUSTERI or TEK else 'AyazTeknisyen'
 M = pathlib.Path(__file__).resolve().parent
 SUNUCU = '169.58.245.94:15116'
 KEY = 'SOGdI0DiWpu0e7UvREwBD2m7esD8dYHKK0c7F1flzNM='
@@ -31,7 +33,7 @@ d('src/common.rs', ('    crate::get_custom_rendezvous_server(get_option("custom-
 # Dogrudan baglanti bazi internetlerde takiliyor: uzaktan gelen baglanti hep kendi sunucumuzdan gecer (ayni agdaki PC'ler yine dogrudan).
 d('src/rendezvous_mediator.rs', ('        let relay = local_proxy || ph.force_relay;\n', '        let relay = true;\n'))
 # Musteri surumu acilista yonetici izni ister; yoksa Windows bazi pencerelerde fareyi engeller.
-d('src/core_main.rs', ('config::LocalConfig::get_option("pre-elevate-service") == "Y"', 'config::is_incoming_only()'))
+d('src/core_main.rs', ('config::LocalConfig::get_option("pre-elevate-service") == "Y"', 'true' if TEK else 'config::is_incoming_only()'))
 
 W = 'flutter/windows/'
 d(W + 'CMakeLists.txt', ('set(BINARY_NAME "rustdesk")', f'set(BINARY_NAME "{AD}")'))
@@ -60,6 +62,17 @@ destek = """      buildTip(context),
           child: Text('Destek hattı: 0850 840 80 69',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         ).marginOnly(top: 4, bottom: 8),
+"""
+if TEK:
+    destek = destek.replace('      if (bind.isIncomingOnly())\n', '')
+    destek += """      InkWell(
+        onTap: () => launchUrl(Uri.parse('https://ayazhosting.com.tr/')),
+        child: const Text('ayazhosting.com.tr',
+            style: TextStyle(
+                fontSize: 13,
+                color: Color(0xFF1F7A5C),
+                decoration: TextDecoration.underline)),
+      ).marginOnly(bottom: 8),
 """
 d(F + 'desktop/pages/desktop_home_page.dart',
   ("""      if (bind.isCustomClient())
