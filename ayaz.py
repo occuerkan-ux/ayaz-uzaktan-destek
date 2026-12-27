@@ -1,10 +1,11 @@
-"""RustDesk 1.5.5 kaynagina Ayaz Bilisim ayarlarini isler. Kullanim: python ayaz.py musteri|teknisyen|tek (AGPL-3.0)"""
+"""RustDesk 1.5.5 kaynagina Ayaz Bilisim ayarlarini isler. Kullanim: python ayaz.py musteri|teknisyen|tek|store (AGPL-3.0)"""
 import re, shutil, sys, pathlib
 sys.stdout.reconfigure(encoding='utf-8')
 MUSTERI = sys.argv[1] == 'musteri'
-TEK = sys.argv[1] == 'tek'  # herkes icin: hem baglanir hem baglanilir
-assert sys.argv[1] in ('musteri', 'teknisyen', 'tek')
-AD = 'AyazDestek' if MUSTERI or TEK else 'AyazTeknisyen'
+STORE = sys.argv[1] == 'store'  # Microsoft Store: tek program, yonetici izni istemez, kendini kurmaz
+TEK = sys.argv[1] == 'tek' or STORE  # herkes icin: hem baglanir hem baglanilir
+assert sys.argv[1] in ('musteri', 'teknisyen', 'tek', 'store')
+AD = 'AyazBilisim' if STORE else 'AyazDestek' if MUSTERI or TEK else 'AyazTeknisyen'
 M = pathlib.Path(__file__).resolve().parent
 SUNUCU = '169.58.245.94:15116'
 KEY = 'SOGdI0DiWpu0e7UvREwBD2m7esD8dYHKK0c7F1flzNM='
@@ -18,7 +19,7 @@ def d(yol, *ciftler):
         s = s.replace(a, b)
     open(yol, 'w', encoding='utf-8', newline='').write(s.replace('\n', '\r\n') if crlf else s)
 
-sert = '("conn-type".to_owned(), "incoming".to_owned()), ("disable-installation".to_owned(), "Y".to_owned())' if MUSTERI else ''
+sert = '("conn-type".to_owned(), "incoming".to_owned()), ("disable-installation".to_owned(), "Y".to_owned())' if MUSTERI else '("disable-installation".to_owned(), "Y".to_owned())' if STORE else ''
 ekler = [
     ('RwLock::new("RustDesk".to_owned())', f'RwLock::new("{AD}".to_owned())'),
     ('&["rs-ny.rustdesk.com"]', f'&["{SUNUCU}"]'),
@@ -33,7 +34,7 @@ d('src/common.rs', ('    crate::get_custom_rendezvous_server(get_option("custom-
 # Dogrudan baglanti bazi internetlerde takiliyor: uzaktan gelen baglanti hep kendi sunucumuzdan gecer (ayni agdaki PC'ler yine dogrudan).
 d('src/rendezvous_mediator.rs', ('        let relay = local_proxy || ph.force_relay;\n', '        let relay = true;\n'))
 # Musteri surumu acilista yonetici izni ister; yoksa Windows bazi pencerelerde fareyi engeller.
-d('src/core_main.rs', ('config::LocalConfig::get_option("pre-elevate-service") == "Y"', 'true' if TEK else 'config::is_incoming_only()'))
+d('src/core_main.rs', ('config::LocalConfig::get_option("pre-elevate-service") == "Y"', 'false' if STORE else 'true' if TEK else 'config::is_incoming_only()'))
 
 W = 'flutter/windows/'
 d(W + 'CMakeLists.txt', ('set(BINARY_NAME "rustdesk")', f'set(BINARY_NAME "{AD}")'))
