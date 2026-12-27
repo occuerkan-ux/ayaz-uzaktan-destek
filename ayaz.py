@@ -65,15 +65,6 @@ destek = """      buildTip(context),
 """
 if TEK:
     destek = destek.replace('      if (bind.isIncomingOnly())\n', '')
-    destek += """      InkWell(
-        onTap: () => launchUrl(Uri.parse('https://ayazhosting.com.tr/')),
-        child: const Text('ayazhosting.com.tr',
-            style: TextStyle(
-                fontSize: 13,
-                color: Color(0xFF1F7A5C),
-                decoration: TextDecoration.underline)),
-      ).marginOnly(bottom: 8),
-"""
 d(F + 'desktop/pages/desktop_home_page.dart',
   ("""      if (bind.isCustomClient())
         Align(
@@ -82,6 +73,19 @@ d(F + 'desktop/pages/desktop_home_page.dart',
         ),
 """, ''), ('      buildTip(context),\n', destek),
   ('Color.fromARGB(255, 226, 66, 188)', 'Color(0xFF164A3C)'), ('Color.fromARGB(255, 244, 114, 124)', 'Color(0xFF1F7A5C)'))
+if not MUSTERI:
+    shutil.copy(M / 'ayaz_tanitim.dart', F + 'common/widgets/ayaz_tanitim.dart')
+    d(F + 'desktop/pages/desktop_home_page.dart',
+      ("import 'package:flutter_hbb/consts.dart';\n", "import 'package:flutter_hbb/common/widgets/ayaz_tanitim.dart';\nimport 'package:flutter_hbb/consts.dart';\n"),
+      ('      child: ConnectionPage(),\n', '''      child: Column(
+        children: [
+          Expanded(child: ConnectionPage()),
+          const Padding(
+              padding: EdgeInsets.fromLTRB(12, 6, 12, 10),
+              child: AyazTanitim()),
+        ],
+      ),
+'''))
 d(F + 'desktop/pages/install_page.dart', ('https://rustdesk.com/privacy.html', 'https://www.gnu.org/licenses/agpl-3.0.html'))
 d(F + 'desktop/pages/desktop_setting_page.dart',
   ("""              InkWell(
