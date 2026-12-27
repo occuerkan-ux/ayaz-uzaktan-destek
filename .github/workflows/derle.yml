@@ -109,3 +109,19 @@ jobs:
           sha256sum teslim/*.exe
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.dosya }}", path: teslim }
+  yayin:
+    needs: windows
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Ayaz-Bilisim-Destek, path: teslim }
+      - name: Musteri programini yayinla
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view destek >/dev/null 2>&1 || gh release create destek --target main --title "Ayaz Bilişim Uzaktan Destek" --notes "Destek hattı: 0850 840 80 69. AGPL-3.0 lisanslı RustDesk 1.5.5 kaynağından bu depodaki ayarlarla üretilmiştir."
+          gh release upload destek teslim/Ayaz-Bilisim-Destek.exe --clobber
+          sha256sum teslim/*
