@@ -1,0 +1,77 @@
+name: Ayaz Bilisim Android
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be
+        with: { tool-cache: false, android: false, dotnet: true, haskell: true, large-packages: false, docker-images: true, swap-storage: false }
+      - uses: actions/checkout@v4
+        with: { repository: rustdesk/rustdesk, ref: "1.5.5", submodules: recursive, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { path: ayaz, persist-credentials: false }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake curl gcc-multilib git g++ g++-multilib libc6-dev libclang-dev libclang-14-dev llvm-dev nasm ninja-build openjdk-17-jdk-headless pkg-config autoconf automake libtool python3-pil
+      - name: Ayaz ayarlari
+        run: /usr/bin/python3 ayaz/ayaz_android.py
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with: { toolchain: "1.75", components: rustfmt, targets: aarch64-linux-android }
+      - name: Flutter ve NDK
+        run: |
+          git clone -q --depth 1 -b 3.22.3 https://github.com/flutter/flutter $HOME/flutter-kopru
+          git clone -q --depth 1 -b 3.24.5 https://github.com/flutter/flutter $HOME/flutter-ana
+          (cd $HOME/flutter-ana && git apply $GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff)
+          (set +o pipefail; yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null)
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358" "platforms;android-36" "build-tools;35.0.0" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> $GITHUB_ENV
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> $GITHUB_ENV
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
+      - name: Kopru
+        run: |
+          cargo install cargo-expand --version 1.0.95 --locked
+          cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
+          cargo install cargo-ndk --version 3.1.2 --locked
+          export PATH=$HOME/flutter-kopru/bin:$PATH
+          sed -i 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+          (cd flutter && flutter pub get --enforce-lockfile)
+          flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h --llvm-path /usr/lib/llvm-14
+          git checkout flutter/pubspec.yaml flutter/pubspec.lock
+      - uses: actions/cache@v4
+        with: { path: ~/vcpkg-onbellek, key: vcpkg-android-1.5.5 }
+      - name: Kutuphaneler
+        env:
+          VCPKG_ROOT: /opt/vcpkg
+        run: |
+          mkdir -p ~/vcpkg-onbellek
+          export VCPKG_BINARY_SOURCES="clear;files,$HOME/vcpkg-onbellek,readwrite"
+          sudo mkdir -p /opt/vcpkg && sudo chown $USER /opt/vcpkg
+          git clone -q https://github.com/microsoft/vcpkg /opt/vcpkg
+          git -C /opt/vcpkg checkout -q 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          /opt/vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          ./flutter/build_android_deps.sh arm64-v8a
+      - name: Ana program
+        env:
+          VCPKG_ROOT: /opt/vcpkg
+        run: |
+          ./flutter/ndk_arm64.sh
+          J=flutter/android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p $J
+          cp target/aarch64-linux-android/release/liblibrustdesk.so $J/librustdesk.so
+          cp $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so $J/
+      - name: APK
+        run: |
+          export PATH=$HOME/flutter-ana/bin:$JAVA_HOME/bin:$PATH
+          P=$(openssl rand -hex 16); echo "::add-mask::$P"
+          keytool -genkeypair -keystore $RUNNER_TEMP/imza.jks -alias ayaz -keyalg RSA -keysize 3072 -validity 10000 -storepass "$P" -keypass "$P" -dname "CN=Ayaz Bilisim"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ayaz\nkeyPassword=%s\n' $RUNNER_TEMP/imza.jks "$P" "$P" > flutter/android/key.properties
+          cd flutter
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --target-platform android-arm64 --split-per-abi
+          mkdir -p ../teslim && cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../teslim/Ayaz-Bilisim-Teknisyen.apk
+          sha256sum ../teslim/*
+      - uses: actions/upload-artifact@v4
+        with: { name: Ayaz-Bilisim-Teknisyen-APK, path: teslim }
