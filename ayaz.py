@@ -1,0 +1,87 @@
+"""RustDesk 1.5.5 kaynagina Ayaz Bilisim ayarlarini isler. Kullanim: python ayaz.py musteri|teknisyen (AGPL-3.0)"""
+import re, shutil, sys, pathlib
+sys.stdout.reconfigure(encoding='utf-8')
+MUSTERI = sys.argv[1] == 'musteri'
+AD = 'AyazDestek' if MUSTERI else 'AyazTeknisyen'
+M = pathlib.Path(__file__).resolve().parent
+SUNUCU = '169.58.245.94:15116'
+KEY = 'SOGdI0DiWpu0e7UvREwBD2m7esD8dYHKK0c7F1flzNM='
+
+def d(yol, *ciftler):
+    s = open(yol, encoding='utf-8', newline='').read()
+    crlf = '\r\n' in s
+    s = s.replace('\r\n', '\n')
+    for a, b in ciftler:
+        assert a in s, (yol, a)
+        s = s.replace(a, b)
+    open(yol, 'w', encoding='utf-8', newline='').write(s.replace('\n', '\r\n') if crlf else s)
+
+sert = '("conn-type".to_owned(), "incoming".to_owned()), ("disable-installation".to_owned(), "Y".to_owned())' if MUSTERI else ''
+ekler = [
+    ('RwLock::new("RustDesk".to_owned())', f'RwLock::new("{AD}".to_owned())'),
+    ('&["rs-ny.rustdesk.com"]', f'&["{SUNUCU}"]'),
+    ('OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=', KEY),
+    ('self.get_string(key, "original", vec!["adaptive"])', 'self.get_string(key, "adaptive", vec!["original"])'),
+]
+if sert:
+    ekler.append(('pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = Default::default();',
+                  f'pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([{sert}]));'))
+d('libs/hbb_common/src/config.rs', *ekler)
+d('src/common.rs', ('    crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()\n', '    false\n'))
+# Musteri surumu acilista yonetici izni ister; yoksa Windows bazi pencerelerde fareyi engeller.
+d('src/core_main.rs', ('config::LocalConfig::get_option("pre-elevate-service") == "Y"', 'config::is_incoming_only()'))
+
+W = 'flutter/windows/'
+d(W + 'CMakeLists.txt', ('set(BINARY_NAME "rustdesk")', f'set(BINARY_NAME "{AD}")'))
+ACIK = 'Ayaz Bilisim Uzaktan Destek'
+d(W + 'runner/Runner.rc', ('"Purslane Tech Pte. Ltd." "\\0"', '"Ayaz Bilisim" "\\0"'), ('RustDesk Remote Desktop', ACIK),
+  ('"InternalName", "rustdesk"', f'"InternalName", "{AD}"'), ('rustdesk.exe', AD + '.exe'), ('"RustDesk"', f'"{ACIK}"'))
+for y in ('Cargo.toml', 'libs/portable/Cargo.toml'):
+    d(y, ('ProductName = "RustDesk"', f'ProductName = "{ACIK}"'), ('FileDescription = "RustDesk Remote Desktop"', f'FileDescription = "{ACIK}"'),
+      ('OriginalFilename = "rustdesk.exe"', f'OriginalFilename = "{AD}.exe"'))
+d(W + 'runner/main.cpp', ('L"RustDesk"', f'L"{AD}"'))
+
+for y in ('res/icon.ico', 'res/tray-icon.ico', W + 'runner/resources/app_icon.ico'):
+    shutil.copy(M / 'icon.ico', y)
+for y in ('res/icon.png', 'flutter/assets/icon.png'):
+    shutil.copy(M / 'icon.png', y)
+shutil.copy(M / 'icon.svg', 'flutter/assets/icon.svg')
+for y in ('logo.png', 'logo_light.png', 'logo_dark.png'):
+    shutil.copy(M / y, 'flutter/assets/' + y)
+
+F = 'flutter/lib/'
+d(F + 'common.dart', ('0xFF0071FF', '0xFF1F7A5C'), ('0x770071FF', '0x771F7A5C'), ('0xAA0071FF', '0xAA1F7A5C'), ('0xFF2C8CFF', '0xFF1F7A5C'))
+d(F + 'desktop/widgets/tabbar_widget.dart', ('"RustDesk",', '"Ayaz Bilişim",'))
+destek = """      buildTip(context),
+      if (bind.isIncomingOnly())
+        const SelectionArea(
+          child: Text('Destek hattı: 0850 840 80 69',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ).marginOnly(top: 4, bottom: 8),
+"""
+d(F + 'desktop/pages/desktop_home_page.dart',
+  ("""      if (bind.isCustomClient())
+        Align(
+          alignment: Alignment.center,
+          child: loadPowered(context),
+        ),
+""", ''), ('      buildTip(context),\n', destek),
+  ('Color.fromARGB(255, 226, 66, 188)', 'Color(0xFF164A3C)'), ('Color.fromARGB(255, 244, 114, 124)', 'Color(0xFF1F7A5C)'))
+d(F + 'desktop/pages/install_page.dart', ('https://rustdesk.com/privacy.html', 'https://www.gnu.org/licenses/agpl-3.0.html'))
+d(F + 'desktop/pages/desktop_setting_page.dart',
+  ("""              InkWell(
+                  onTap: () {
+                    launchUrlString('https://rustdesk.com/privacy.html');
+                  },
+                  child: Text(
+                    translate('Privacy Statement'),
+                    style: linkStyle,
+                  ).marginSymmetric(vertical: 4.0)),
+""", """              SelectionArea(
+                  child: const Text(
+                          'Ayaz Bilişim Uzaktan Destek\\n0850 840 80 69 - destek@ayazhosting.com.tr')
+                      .marginSymmetric(vertical: 4.0)),
+"""), ("launchUrlString('https://rustdesk.com');", "launchUrlString('https://ayazhosting.com.tr');"),
+  ('Color(0xFF2c8cff)', 'Color(0xFF164A3C)'),
+  ('Purslane Tech Pte. Ltd.\\n$license', "Purslane Tech Pte. Ltd.\\nAGPL-3.0 lisanslı RustDesk 1.5.5 kaynak kodundan değiştirilerek üretilmiştir.\\n$license"))
+print('TAMAM', AD)
