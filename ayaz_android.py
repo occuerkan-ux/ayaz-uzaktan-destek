@@ -99,4 +99,13 @@ for k, c in dict(mdpi=1, hdpi=1.5, xhdpi=2, xxhdpi=3, xxxhdpi=4).items():
     harf(int(108 * c), .5).save(r + 'ic_launcher_foreground.png')
     harf(int(24 * c), 1, nokta='#fff').save(r + 'ic_stat_logo.png')
 shutil.copy(M / 'icon.svg', 'flutter/assets/icon.svg')
+# Eski yeniden baglanma sayaci, elle yeniden baglaninca iptal edilmiyor ve canli baglantiyi kapatiyordu.
+d('flutter/lib/models/model.dart',
+  ("""    _cancelPendingMonitorRestore();
+    bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
+""", """    _cancelPendingMonitorRestore();
+    _timer?.cancel();
+    _timer = null;
+    bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
+"""))
 print('TAMAM', AD)

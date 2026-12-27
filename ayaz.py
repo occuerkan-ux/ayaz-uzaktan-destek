@@ -92,4 +92,13 @@ s, n = re.subn(r'(\("[^"\n]*",\s*")((?:[^"\\\n]|\\.)*)("\))', lambda m: m[1] + m
 s = s.replace('Bağlanıyı kes', 'Bağlantıyı kes')
 assert n > 500
 open('src/lang/tr.rs', 'w', encoding='utf-8', newline='').write(s)
+# Eski yeniden baglanma sayaci, elle yeniden baglaninca iptal edilmiyor ve canli baglantiyi kapatiyordu.
+d('flutter/lib/models/model.dart',
+  ("""    _cancelPendingMonitorRestore();
+    bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
+""", """    _cancelPendingMonitorRestore();
+    _timer?.cancel();
+    _timer = null;
+    bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
+"""))
 print('TAMAM', AD)
