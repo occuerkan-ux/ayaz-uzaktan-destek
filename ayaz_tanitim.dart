@@ -13,7 +13,9 @@ class AyazTanitim extends StatelessWidget {
     'Alan Adı': Icons.alternate_email,
     'Sanal Santral': Icons.headset_mic,
     'Güvenlik Kamerası': Icons.videocam,
-    'Bilgisayar ve Telefon Tamiri': Icons.build,
+    'Bilgisayar Tamiri': Icons.build,
+    'Web Sitesi': Icons.web,
+    'Özel Program': Icons.code,
   };
 
   void _site() {
