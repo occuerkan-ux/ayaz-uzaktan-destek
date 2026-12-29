@@ -3,8 +3,9 @@ import re, shutil, sys, pathlib
 sys.stdout.reconfigure(encoding='utf-8')
 MUSTERI = sys.argv[1] == 'musteri'
 STORE = sys.argv[1] == 'store'  # Microsoft Store: tek program, yonetici izni istemez, kendini kurmaz
-TEK = sys.argv[1] == 'tek' or STORE  # herkes icin: hem baglanir hem baglanilir
-assert sys.argv[1] in ('musteri', 'teknisyen', 'tek', 'store')
+HIZLI = sys.argv[1] == 'hizli'  # once dogrudan baglanir, olmazsa kendiliginden sunucudan gecer
+TEK = sys.argv[1] == 'tek' or STORE or HIZLI  # herkes icin: hem baglanir hem baglanilir
+assert sys.argv[1] in ('musteri', 'teknisyen', 'tek', 'store', 'hizli')
 AD = 'AyazBilisim' if STORE else 'AyazDestek' if MUSTERI or TEK else 'AyazTeknisyen'
 M = pathlib.Path(__file__).resolve().parent
 SUNUCU = '169.58.245.94:15116'
@@ -32,7 +33,44 @@ if sert:
 d('libs/hbb_common/src/config.rs', *ekler)
 d('src/common.rs', ('    crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()\n', '    false\n'))
 # Dogrudan baglanti bazi internetlerde takiliyor: uzaktan gelen baglanti hep kendi sunucumuzdan gecer (ayni agdaki PC'ler yine dogrudan).
-d('src/rendezvous_mediator.rs', ('        let relay = local_proxy || ph.force_relay;\n', '        let relay = true;\n'))
+if not HIZLI:
+    d('src/rendezvous_mediator.rs', ('        let relay = local_proxy || ph.force_relay;\n', '        let relay = true;\n'))
+else:
+    # UDP ile delik acma kendi sunucumuzda varsayilan kapali; ac.
+    d('src/common.rs', ("""        if v.is_empty() {
+            if !is_public(&Config::get_rendezvous_server()) {
+                return "N".to_owned();""", """        if v.is_empty() && key != keys::OPTION_ENABLE_UDP_PUNCH {
+            if !is_public(&Config::get_rendezvous_server()) {
+                return "N".to_owned();"""))
+    # Dogrudan yol 4 sn icinde el sikisamazsa beklemeden sunucu uzerinden baglan.
+    d('src/client.rs',
+      ('        let (mut conn, kcp, mut typ, mut direct) = match direct_result {', '        let (mut conn, mut kcp, mut typ, mut direct) = match direct_result {'),
+      ('        let res = Self::secure_connection(peer_id, signed_id_pk.clone(), key, &mut conn).await;\n        let pk: Option<Vec<u8>> = match res {',
+       """        let res = if direct && !relay_server.is_empty() {
+            match timeout(
+                4000,
+                Self::secure_connection(peer_id, signed_id_pk.clone(), key, &mut conn),
+            )
+            .await
+            {
+                Ok(r) => r,
+                Err(_) => Err(anyhow!("direct handshake timeout")),
+            }
+        } else {
+            Self::secure_connection(peer_id, signed_id_pk.clone(), key, &mut conn).await
+        };
+        let pk: Option<Vec<u8>> = match res {"""),
+      ('            Err(e) if typ == "WebRTC" && !relay_server.is_empty() => {', '            Err(e) if (typ == "WebRTC" || direct) && !relay_server.is_empty() => {\n                kcp = None;'))
+    # Dogrudan baglanti sonradan donarsa da sunucu uzerinden yeniden baglan.
+    d('src/client/io_loop.rs', ("""                            if last_recv_time.elapsed() >= SEC30 {
+                                self.handler.msgbox("error", "Connection Error", "Timeout", "");""", """                            if last_recv_time.elapsed() >= SEC30 {
+                                let dogrudan = self.handler.lc.read().unwrap().direct == Some(true);
+                                self.handler.msgbox(if dogrudan { "relay-hint2" } else { "error" }, "Connection Error", "Timeout", "");"""))
+    d('flutter/lib/models/model.dart', ("      showRelayHintDialog(sessionId, type, title, text, dialogManager, peerId);\n", """      // Kullaniciya sormadan sunucu uzerinden yeniden baglan ve bu bilgisayar icin hatirla.
+      bind.sessionPeerOption(
+          sessionId: sessionId, name: 'force-always-relay', value: 'Y');
+      reconnect(dialogManager, sessionId, true);
+"""))
 # Musteri surumu acilista yonetici izni ister; yoksa Windows bazi pencerelerde fareyi engeller.
 d('src/core_main.rs', ('config::LocalConfig::get_option("pre-elevate-service") == "Y"', 'false' if STORE else 'true' if TEK else 'config::is_incoming_only()'))
 
