@@ -8,7 +8,8 @@ TEK = sys.argv[1] == 'tek' or STORE or HIZLI  # herkes icin: hem baglanir hem ba
 assert sys.argv[1] in ('musteri', 'teknisyen', 'tek', 'store', 'hizli')
 AD = 'AyazBilisim' if STORE else 'AyazDestek' if MUSTERI or TEK else 'AyazTeknisyen'
 M = pathlib.Path(__file__).resolve().parent
-SUNUCU = '169.58.245.94:15116'
+# 30.12.2026: eski 15116 kapisi kapatildi ki kendini kuran eski surumlere kimse baglanamasin
+SUNUCU = '169.58.245.94:25116'
 KEY = 'SOGdI0DiWpu0e7UvREwBD2m7esD8dYHKK0c7F1flzNM='
 
 def d(yol, *ciftler):
