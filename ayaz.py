@@ -146,6 +146,11 @@ if TEK and not STORE:
             log::error!("eski kurulum kaldirilamadi: {}", e);
         }
     }
+    // Eski surumden kalan "servis durduruldu" ayari yeni programi kapali baslatmasin.
+    #[cfg(windows)]
+    if args.is_empty() && !_is_elevate && !_is_run_as_system && !crate::platform::is_installed() {
+        config::Config::set_option("stop-service".into(), "".into());
+    }
     #[cfg(windows)]
     {
         _is_quick_support |= """))

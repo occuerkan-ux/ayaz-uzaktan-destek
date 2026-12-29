@@ -23,6 +23,14 @@ if ($Eski) {
   Durum 'eski surum kuruldu'
   $kuruldu = [bool](Get-Service $Ad -ErrorAction SilentlyContinue)
   Write-Host "eski servis var mi: $kuruldu"
+  # Kullanicinin bilgisayarindaki durum: eski surumde servis durdurulmus, ayari kalmis
+  Get-ChildItem "$env:APPDATA/$Ad/config", "C:/Windows/ServiceProfiles/LocalService/AppData/Roaming/$Ad/config" -Filter "${Ad}2.toml" -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Host $_.FullName; Get-Content $_.FullName | Out-Host }
+  $c = "$env:APPDATA/$Ad/config/${Ad}2.toml"
+  New-Item -ItemType Directory -Force (Split-Path $c) | Out-Null
+  $t = if (Test-Path $c) { Get-Content $c -Raw } else { '' }
+  $t = if ($t -match '\[options\]') { $t -replace '\[options\]', "[options]`nstop-service = 'Y'" } else { "$t`n[options]`nstop-service = 'Y'`n" }
+  [IO.File]::WriteAllText($c, $t)
 }
 if ($Exe) { Start-Process (Resolve-Path $Exe) }
 elseif ($Ac) { Start-Process $Ac }
@@ -35,4 +43,6 @@ $w | ForEach-Object { $_.CloseMainWindow() | Out-Null }
 Start-Sleep 25
 Durum 'pencere kapatildi'; Resim 'kapali'
 if (Get-Process $Ad -ErrorAction SilentlyContinue) { throw 'pencere kapandi ama program arkada calisiyor' }
+$c = "$env:APPDATA/$Ad/config/${Ad}2.toml"
+if ($Eski -and (Test-Path $c) -and ((Get-Content $c -Raw) -match "stop-service = 'Y'")) { throw 'servis durduruldu ayari kaldi' }
 Write-Host 'TAMAM: arkada bir sey kalmadi'
