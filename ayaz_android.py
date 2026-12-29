@@ -10,8 +10,7 @@ assert TUR in ('teknisyen', 'destek', 'tek')
 DESTEK, TEK = TUR == 'destek', TUR == 'tek'
 AD = {'teknisyen': 'Ayaz Bilişim Teknisyen', 'destek': 'Ayaz Bilişim Destek', 'tek': 'Ayaz Bilişim'}[TUR]
 ZEMIN, NOKTA = ('#E0602A', '#164A3C') if DESTEK else ('#164A3C', '#F0702F')
-# 30.12.2026: eski 15116 kapisi kapatildi ki kendini kuran eski surumlere kimse baglanamasin
-SUNUCU = '169.58.245.94:25116'
+SUNUCU = '169.58.245.94:15116'
 KEY = 'SOGdI0DiWpu0e7UvREwBD2m7esD8dYHKK0c7F1flzNM='
 
 def d(yol, *ciftler):
