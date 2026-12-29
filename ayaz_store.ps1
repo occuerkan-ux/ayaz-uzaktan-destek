@@ -65,4 +65,6 @@ try {
 } catch { Write-Host "ekran alinamadi: $_" }
 Get-ChildItem "$env:APPDATA/$ad/log", "$env:LOCALAPPDATA/Packages/$($p.PackageFamilyName)/LocalCache/Roaming/$ad/log" -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName "./deneme/$($_.Name)" -Force }
 if (-not (Get-Process $ad -ErrorAction SilentlyContinue)) { throw 'program acilmadi' }
+# Zaten acik: pencereyi kapatinca arkada islem kalmamali
+./ayaz/ayaz_kapanma.ps1 -Ad $ad
 Get-FileHash ./teslim/*.msix | Format-List

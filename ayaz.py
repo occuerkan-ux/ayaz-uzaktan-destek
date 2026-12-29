@@ -19,7 +19,7 @@ def d(yol, *ciftler):
         s = s.replace(a, b)
     open(yol, 'w', encoding='utf-8', newline='').write(s.replace('\n', '\r\n') if crlf else s)
 
-sert = '("conn-type".to_owned(), "incoming".to_owned()), ("disable-installation".to_owned(), "Y".to_owned())' if MUSTERI else '("disable-installation".to_owned(), "Y".to_owned())' if STORE else ''
+sert = '("conn-type".to_owned(), "incoming".to_owned()), ("disable-installation".to_owned(), "Y".to_owned())' if MUSTERI else '("disable-installation".to_owned(), "Y".to_owned())' if TEK else ''
 ekler = [
     ('RwLock::new("RustDesk".to_owned())', f'RwLock::new("{AD}".to_owned())'),
     ('&["rs-ny.rustdesk.com"]', f'&["{SUNUCU}"]'),
@@ -122,4 +122,31 @@ d('flutter/lib/models/model.dart',
 # Ayni agdaki bilgisayarlar birbirinin adini/ID'sini gormesin: "Kesfedilen" sekmesi yok, ag aramasina cevap verilmez.
 d('src/lan.rs', ('if p.cmd == "ping"\n', 'if false && p.cmd == "ping"\n'))
 d('flutter/lib/models/peer_tab_model.dart', ('!isWeb && bind.mainGetLocalOption(key: "disable-discovery-panel") != "Y",', 'false,'))
+# Pencere kapaninca program tamamen kapansin; arkada baglanti bekleyen hicbir sey kalmasin.
+d('flutter/lib/common.dart',
+  ("import 'dart:convert';\n", "import 'dart:convert';\nimport 'dart:io' show exit;\n"),
+  ('      await windowManager.setPreventClose(false);\n      await windowManager.close();\n', """      await windowManager.setPreventClose(false);
+      await windowManager.close();
+      if (isWindows) {
+        Future.delayed(const Duration(milliseconds: 800), () => exit(0));
+      }
+"""))
+# Eski surumler kendini Windows servisi olarak kurabiliyordu (pencere kapaliyken de baglanti bekler). Yeni program acilinca onu kaldirir.
+if TEK and not STORE:
+    d('src/core_main.rs', ("""    #[cfg(windows)]
+    {
+        _is_quick_support |= """, """    #[cfg(windows)]
+    if args.is_empty()
+        && !_is_elevate
+        && !_is_run_as_system
+        && crate::platform::is_installed()
+        && !crate::platform::windows::is_cur_exe_the_installed()
+    {
+        if let Err(e) = crate::platform::uninstall_me(false) {
+            log::error!("eski kurulum kaldirilamadi: {}", e);
+        }
+    }
+    #[cfg(windows)]
+    {
+        _is_quick_support |= """))
 print('TAMAM', AD)
