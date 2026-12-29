@@ -1,0 +1,74 @@
+name: Iki bilgisayar denemesi
+on: [workflow_dispatch]
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  ev:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { dosya: [Ayaz-Bilisim-Hizli, Ayaz-Bilisim] } }
+    steps:
+      - name: Programi ac
+        run: |
+          New-Item -ItemType Directory -Force "$env:APPDATA/AyazDestek/config", cikti, kimlik | Out-Null
+          $p = 'D' + -join ((48..57) + (97..122) | Get-Random -Count 10 | ForEach-Object { [char]$_ })
+          "password = '$p'" | Out-File "$env:APPDATA/AyazDestek/config/AyazDestek.toml" -Encoding utf8
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/destek/${{ matrix.dosya }}.exe" -OutFile p.exe
+          Start-Process ./p.exe
+          Start-Sleep 60
+          $i = (& "$env:LOCALAPPDATA/ayazdestek/AyazDestek.exe" --get-id | Out-String).Trim()
+          Write-Host "kimlik: $i"
+          if (-not $i) { throw 'kimlik yok' }
+          "$i $p $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" | Out-File kimlik/k.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with: { name: "kimlik-${{ matrix.dosya }}", path: kimlik, retention-days: 1 }
+      - name: Bekle ve kapat
+        run: |
+          function Resim($n) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $e = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $r = New-Object System.Drawing.Bitmap $e.Width, $e.Height; [System.Drawing.Graphics]::FromImage($r).CopyFromScreen($e.Location, [System.Drawing.Point]::Empty, $e.Size); $r.Save("$PWD/cikti/$n.png") }
+          $t = [int64]((Get-Content kimlik/k.txt).Split(' ')[2])
+          for ($n = 1; $n -le 4; $n++) { Start-Sleep 45; Resim "ev-$n" }
+          while ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -lt $t + 270) { Start-Sleep 2 }
+          Get-Process AyazDestek -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+          Start-Sleep 20
+          Resim 'ev-kapali'
+          "kapaninca kalan: $(@(Get-Process AyazDestek -ErrorAction SilentlyContinue).Count)" | Tee-Object cikti/kapali.txt
+          Start-Sleep 100
+          Resim 'ev-son'
+          "en son kalan: $(@(Get-Process AyazDestek -ErrorAction SilentlyContinue).Count)" | Tee-Object -Append cikti/kapali.txt
+          Copy-Item "$env:APPDATA/AyazDestek/log" cikti/log -Recurse -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "sonuc-ev-${{ matrix.dosya }}", path: cikti, retention-days: 3 }
+  misafir:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { dosya: [Ayaz-Bilisim-Hizli, Ayaz-Bilisim] } }
+    steps:
+      - name: Baglan
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          function Resim($n) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $e = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $r = New-Object System.Drawing.Bitmap $e.Width, $e.Height; [System.Drawing.Graphics]::FromImage($r).CopyFromScreen($e.Location, [System.Drawing.Point]::Empty, $e.Size); $r.Save("$PWD/cikti/$n.png") }
+          New-Item -ItemType Directory -Force "$env:APPDATA/AyazDestek/config", cikti | Out-Null
+          "[options]`nshow_quality_monitor = 'Y'" | Out-File "$env:APPDATA/AyazDestek/config/AyazDestek_default.toml" -Encoding utf8
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/destek/${{ matrix.dosya }}.exe" -OutFile p.exe
+          Start-Process ./p.exe
+          $k = $null
+          for ($n = 0; $n -lt 60 -and -not $k; $n++) { Start-Sleep 5; gh run download ${{ github.run_id }} -n "kimlik-${{ matrix.dosya }}" -D k 2>$null; if (Test-Path k/k.txt) { $k = (Get-Content k/k.txt).Split(' ') } }
+          if (-not $k) { throw 'karsi bilgisayar gelmedi' }
+          $exe = "$env:LOCALAPPDATA/ayazdestek/AyazDestek.exe"
+          Start-Process $exe -ArgumentList '--connect', $k[0], '--password', $k[1]
+          foreach ($s in 6, 10, 20, 30, 30) { Start-Sleep $s; Resim "bagli-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [int64]$k[2])" }
+          Copy-Item "$env:APPDATA/AyazDestek/log" cikti/log1 -Recurse -ErrorAction SilentlyContinue
+          Get-Process AyazDestek -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          while ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -lt [int64]$k[2] + 320) { Start-Sleep 2 }
+          Start-Process $exe -ArgumentList '--connect', $k[0], '--password', $k[1]
+          Start-Sleep 30
+          Resim 'karsi-kapaliyken'
+          Copy-Item "$env:APPDATA/AyazDestek/log" cikti/log2 -Recurse -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "sonuc-misafir-${{ matrix.dosya }}", path: cikti, retention-days: 3 }
